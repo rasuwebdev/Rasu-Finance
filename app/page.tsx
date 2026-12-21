@@ -424,6 +424,29 @@ export default function Home() {
     }
   }
 
+  // DELETE FINANCIAL GOAL
+  async function removeGoal(id: string) {
+    const client = supabase;
+    if (!client || !session) return;
+
+    if (!confirm('Are you sure you want to permanently delete this financial goal?')) {
+      return;
+    }
+
+    const { error } = await client
+      .from('goals')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', session.user.id);
+
+    if (error) {
+      setMessage(error.message);
+    } else {
+      setMessage('Financial goal deleted successfully.');
+      await load();
+    }
+  }
+
   // MARK FINANCIAL GOAL COMPLETE / REOPEN
   async function setGoalCompleted(id: string, completed: boolean) {
     const client = supabase;
@@ -1004,7 +1027,10 @@ export default function Home() {
                     <p className="muted text-sm mt-2">{money(Number(g.saved_amount))} of {money(Number(g.target_amount))}</p>
                     <div className="h-2 bg-[#292e39] rounded-full mt-3 overflow-hidden"><div className="h-full bg-blue-700" style={{ width: `${Math.min(100, Number(g.saved_amount) / Math.max(1, Number(g.target_amount)) * 100)}%` }} /></div>
                     {g.target_date && <p className="muted text-xs mt-2">Target date: {g.target_date}</p>}
-                    <button type="button" className="btn mt-3" onClick={() => setGoalCompleted(g.id, true)}>Mark as Completed</button>
+                    <div className="flex flex-wrap gap-2 mt-3">
+                      <button type="button" className="btn" onClick={() => setGoalCompleted(g.id, true)}>Mark as Completed</button>
+                      <button type="button" className="danger" onClick={() => removeGoal(g.id)}>Delete</button>
+                    </div>
                   </div>
                 ))}
                 {!goals.some(g => !g.completed_at) && <p className="muted text-sm">No active goals.</p>}
@@ -1016,7 +1042,10 @@ export default function Home() {
                     <div className="flex justify-between gap-2"><b>{g.name}</b><span className="pill">Completed</span></div>
                     <p className="muted text-sm mt-2">Target: {money(Number(g.target_amount))}</p>
                     <p className="muted text-xs mt-1">Completed: {new Date(g.completed_at as string).toLocaleDateString()}</p>
-                    <button type="button" className="border rounded-lg px-3 py-2 mt-3 text-sm" onClick={() => setGoalCompleted(g.id, false)}>Reopen goal</button>
+                    <div className="flex flex-wrap gap-2 mt-3">
+                      <button type="button" className="border rounded-lg px-3 py-2 text-sm" onClick={() => setGoalCompleted(g.id, false)}>Reopen goal</button>
+                      <button type="button" className="danger" onClick={() => removeGoal(g.id)}>Delete</button>
+                    </div>
                   </div>
                 ))}
                 {!goals.some(g => !!g.completed_at) && <p className="muted text-sm">No completed goals yet.</p>}
