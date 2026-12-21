@@ -674,7 +674,7 @@ export default function Home() {
 
   return (
     <main className="min-h-screen">
-      <header className="bg-white border-b px-5 py-4 flex items-center justify-between">
+      <header className="app-header border-b px-5 py-4 flex items-center justify-between">
         <div>
           <h1 className="font-bold text-lg">
             Rasu Personal Finance Manager
@@ -977,7 +977,7 @@ export default function Home() {
                       <span className="pill">{Math.min(100, Math.round(Number(g.saved_amount) / Math.max(1, Number(g.target_amount)) * 100))}%</span>
                     </div>
                     <p className="muted text-sm mt-2">{money(Number(g.saved_amount))} of {money(Number(g.target_amount))}</p>
-                    <div className="h-2 bg-slate-100 rounded-full mt-3 overflow-hidden"><div className="h-full bg-blue-700" style={{ width: `${Math.min(100, Number(g.saved_amount) / Math.max(1, Number(g.target_amount)) * 100)}%` }} /></div>
+                    <div className="h-2 bg-[#292e39] rounded-full mt-3 overflow-hidden"><div className="h-full bg-blue-700" style={{ width: `${Math.min(100, Number(g.saved_amount) / Math.max(1, Number(g.target_amount)) * 100)}%` }} /></div>
                     {g.target_date && <p className="muted text-xs mt-2">Target date: {g.target_date}</p>}
                     <button type="button" className="btn mt-3" onClick={() => setGoalCompleted(g.id, true)}>Mark as Completed</button>
                   </div>
@@ -1017,12 +1017,12 @@ export default function Home() {
               <div className="panel">
                 <h3 className="font-bold mb-3">Income vs expenses</h3>
                 {[['Income', analyticsIncome], ['Expenses', analyticsExpense]].map(([label, value]) => (
-                  <div className="mb-4" key={String(label)}><div className="flex justify-between text-sm mb-1"><span>{label}</span><b>{money(Number(value))}</b></div><div className="h-3 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-blue-700 rounded-full" style={{ width: `${Math.max(0, Number(value)) / Math.max(1, analyticsIncome, analyticsExpense) * 100}%` }} /></div></div>
+                  <div className="mb-4" key={String(label)}><div className="flex justify-between text-sm mb-1"><span>{label}</span><b>{money(Number(value))}</b></div><div className="h-3 rounded-full bg-[#292e39] overflow-hidden"><div className="h-full bg-blue-700 rounded-full" style={{ width: `${Math.max(0, Number(value)) / Math.max(1, analyticsIncome, analyticsExpense) * 100}%` }} /></div></div>
                 ))}
               </div>
               <div className="panel">
                 <h3 className="font-bold mb-3">Expense by category</h3>
-                {expenseByCategory.map(([name, value]) => <div className="mb-3" key={name}><div className="flex justify-between gap-3 text-sm mb-1"><span>{name}</span><b>{money(value)}</b></div><div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-blue-700 rounded-full" style={{ width: `${value / maxCategoryExpense * 100}%` }} /></div></div>)}
+                {expenseByCategory.map(([name, value]) => <div className="mb-3" key={name}><div className="flex justify-between gap-3 text-sm mb-1"><span>{name}</span><b>{money(value)}</b></div><div className="h-2 rounded-full bg-[#292e39] overflow-hidden"><div className="h-full bg-blue-700 rounded-full" style={{ width: `${value / maxCategoryExpense * 100}%` }} /></div></div>)}
                 {!expenseByCategory.length && <p className="muted text-sm">No expense records in this period.</p>}
               </div>
               <div className="panel overflow-x-auto"><h3 className="font-bold mb-3">Transactions in selected period</h3><table className="table"><thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Amount</th></tr></thead><tbody>{analyticsTx.map(t => <tr key={t.id}><td>{t.occurred_on}</td><td>{t.kind}</td><td>{t.category}</td><td>{money(Number(t.amount))}</td></tr>)}</tbody></table>{!analyticsTx.length && <p className="muted text-sm">No transactions in this period.</p>}</div>
@@ -1195,7 +1195,7 @@ export default function Home() {
                         Spent {money(spent)} / {money(Number(b.limit_amount))}
                       </p>
 
-                      <div className="h-2 bg-slate-100 rounded-full mt-2 overflow-hidden">
+                      <div className="h-2 bg-[#292e39] rounded-full mt-2 overflow-hidden">
                         <div
                           className={`h-full ${
                             spent > Number(b.limit_amount)
