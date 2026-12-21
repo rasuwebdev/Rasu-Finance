@@ -463,6 +463,29 @@ export default function Home() {
     }
   }
 
+  // DELETE DEBT
+  async function removeDebt(id: string) {
+    const client = supabase;
+    if (!client || !session) return;
+
+    if (!confirm('Are you sure you want to permanently delete this debt record?')) {
+      return;
+    }
+
+    const { error } = await client
+      .from('debts')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', session.user.id);
+
+    if (error) {
+      setMessage(error.message);
+    } else {
+      setMessage('Debt record deleted successfully.');
+      await load();
+    }
+  }
+
   // ADD BUDGET
   async function addBudget(e: React.FormEvent) {
     e.preventDefault();
@@ -1090,6 +1113,7 @@ export default function Home() {
                       <th>Paid</th>
                       <th>Outstanding</th>
                       <th>Due</th>
+                      <th>Action</th>
                     </tr>
                   </thead>
 
@@ -1106,6 +1130,15 @@ export default function Home() {
                           {money(Number(d.amount) - Number(d.paid_amount))}
                         </td>
                         <td>{d.due_date || '—'}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className="danger"
+                            onClick={() => removeDebt(d.id)}
+                          >
+                            Delete
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
