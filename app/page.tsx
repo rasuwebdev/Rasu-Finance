@@ -25,6 +25,7 @@ type Goal = {
   saved_amount: number;
   target_date: string | null;
   note: string | null;
+  completed_at?: string | null;
 };
 
 type Debt = {
@@ -85,6 +86,9 @@ export default function Home() {
   const [authLoading, setAuthLoading] = useState(false);
 
   const [tab, setTab] = useState('Dashboard');
+  const [analyticsPeriod, setAnalyticsPeriod] = useState<'Daily' | 'Weekly' | 'Monthly' | 'Yearly' | 'Custom'>('Monthly');
+  const [analyticsFrom, setAnalyticsFrom] = useState(today().slice(0, 7) + '-01');
+  const [analyticsTo, setAnalyticsTo] = useState(today());
   const [tx, setTx] = useState<Tx[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [debts, setDebts] = useState<Debt[]>([]);
@@ -234,6 +238,31 @@ export default function Home() {
 
   const savings = income * 0.20;
   const balance = income - savings - expense;
+
+  const analyticsRange = (() => {
+    const end = new Date();
+    const start = new Date();
+    const iso = (d: Date) => d.toISOString().slice(0, 10);
+    if (analyticsPeriod === 'Custom') return { from: analyticsFrom, to: analyticsTo };
+    if (analyticsPeriod === 'Daily') return { from: today(), to: today() };
+    if (analyticsPeriod === 'Weekly') {
+      start.setDate(start.getDate() - 6);
+    } else if (analyticsPeriod === 'Monthly') {
+      start.setDate(1);
+    } else {
+      start.setMonth(0, 1);
+    }
+    return { from: iso(start), to: iso(end) };
+  })();
+  const analyticsTx = tx.filter(t => t.occurred_on >= analyticsRange.from && t.occurred_on <= analyticsRange.to);
+  const analyticsIncome = analyticsTx.filter(t => t.kind === 'income').reduce((sum, t) => sum + Number(t.amount), 0);
+  const analyticsExpense = analyticsTx.filter(t => t.kind === 'expense').reduce((sum, t) => sum + Number(t.amount), 0);
+  const analyticsNet = analyticsIncome - analyticsExpense;
+  const expenseByCategory = Object.entries(analyticsTx.filter(t => t.kind === 'expense').reduce((acc, t) => {
+    acc[t.category] = (acc[t.category] || 0) + Number(t.amount);
+    return acc;
+  }, {} as Record<string, number>)).sort((a, b) => b[1] - a[1]);
+  const maxCategoryExpense = Math.max(1, ...expenseByCategory.map(([, value]) => value));
 
   // SIGN IN
   async function signIn(e: React.FormEvent) {
@@ -389,6 +418,21 @@ export default function Home() {
       setGoalName('');
       setGoalTarget('');
       setGoalSaved('0');
+      await load();
+    }
+  }
+
+  // MARK FINANCIAL GOAL COMPLETE / REOPEN
+  async function setGoalCompleted(id: string, completed: boolean) {
+    const client = supabase;
+    if (!client) return;
+    const { error } = await client.from('goals')
+      .update({ completed_at: completed ? new Date().toISOString() : null })
+      .eq('id', id)
+      .eq('user_id', session.user.id);
+    if (error) setMessage(error.message);
+    else {
+      setMessage(completed ? 'Goal marked as completed.' : 'Goal reopened.');
       await load();
     }
   }
@@ -624,6 +668,7 @@ export default function Home() {
     ['Transactions', Wallet],
     ['Budgets', CreditCard],
     ['Goals', Target],
+    ['Analytics', TrendingUp],
     ['Debts', CreditCard]
   ] as const;
 
@@ -923,47 +968,64 @@ export default function Home() {
                 </button>
               </form>
 
+              <h3 className="font-bold">Active goals</h3>
               <div className="grid md:grid-cols-2 gap-3">
-                {goals.map(g => (
+                {goals.filter(g => !g.completed_at).map(g => (
                   <div className="panel" key={g.id}>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-2">
                       <b>{g.name}</b>
-                      <span className="pill">
-                        {Math.min(
-                          100,
-                          Math.round(
-                            Number(g.saved_amount) /
-                            Number(g.target_amount) * 100
-                          )
-                        )}%
-                      </span>
+                      <span className="pill">{Math.min(100, Math.round(Number(g.saved_amount) / Math.max(1, Number(g.target_amount)) * 100))}%</span>
                     </div>
-
-                    <p className="muted text-sm mt-2">
-                      {money(Number(g.saved_amount))} of {money(Number(g.target_amount))}
-                    </p>
-
-                    <div className="h-2 bg-slate-100 rounded-full mt-3 overflow-hidden">
-                      <div
-                        className="h-full bg-blue-700"
-                        style={{
-                          width: `${Math.min(
-                            100,
-                            Number(g.saved_amount) /
-                            Number(g.target_amount) * 100
-                          )}%`
-                        }}
-                      />
-                    </div>
-
-                    {g.target_date && (
-                      <p className="muted text-xs mt-2">
-                        Target date: {g.target_date}
-                      </p>
-                    )}
+                    <p className="muted text-sm mt-2">{money(Number(g.saved_amount))} of {money(Number(g.target_amount))}</p>
+                    <div className="h-2 bg-slate-100 rounded-full mt-3 overflow-hidden"><div className="h-full bg-blue-700" style={{ width: `${Math.min(100, Number(g.saved_amount) / Math.max(1, Number(g.target_amount)) * 100)}%` }} /></div>
+                    {g.target_date && <p className="muted text-xs mt-2">Target date: {g.target_date}</p>}
+                    <button type="button" className="btn mt-3" onClick={() => setGoalCompleted(g.id, true)}>Mark as Completed</button>
                   </div>
                 ))}
+                {!goals.some(g => !g.completed_at) && <p className="muted text-sm">No active goals.</p>}
               </div>
+              <h3 className="font-bold mt-5">Completed goals</h3>
+              <div className="grid md:grid-cols-2 gap-3">
+                {goals.filter(g => !!g.completed_at).map(g => (
+                  <div className="panel" key={g.id}>
+                    <div className="flex justify-between gap-2"><b>{g.name}</b><span className="pill">Completed</span></div>
+                    <p className="muted text-sm mt-2">Target: {money(Number(g.target_amount))}</p>
+                    <p className="muted text-xs mt-1">Completed: {new Date(g.completed_at as string).toLocaleDateString()}</p>
+                    <button type="button" className="border rounded-lg px-3 py-2 mt-3 text-sm" onClick={() => setGoalCompleted(g.id, false)}>Reopen goal</button>
+                  </div>
+                ))}
+                {!goals.some(g => !!g.completed_at) && <p className="muted text-sm">No completed goals yet.</p>}
+              </div>
+            </>
+          )}
+
+          {tab === 'Analytics' && (
+            <>
+              <div className="panel space-y-3">
+                <h3 className="font-bold">Choose reporting period</h3>
+                <select className="field max-w-xs" value={analyticsPeriod} onChange={e => setAnalyticsPeriod(e.target.value as any)}>
+                  <option>Daily</option><option>Weekly</option><option>Monthly</option><option>Yearly</option><option value="Custom">Custom date range</option>
+                </select>
+                {analyticsPeriod === 'Custom' && <div className="grid sm:grid-cols-2 gap-3 max-w-xl"><label className="text-sm">From<input className="field mt-1" type="date" value={analyticsFrom} onChange={e => setAnalyticsFrom(e.target.value)} /></label><label className="text-sm">To<input className="field mt-1" type="date" min={analyticsFrom} value={analyticsTo} onChange={e => setAnalyticsTo(e.target.value)} /></label></div>}
+                <p className="muted text-xs">Showing {analyticsRange.from} to {analyticsRange.to}</p>
+              </div>
+              <div className="grid sm:grid-cols-3 gap-3">
+                <div className="panel"><p className="muted text-sm">Income</p><div className="stat mt-2">{money(analyticsIncome)}</div></div>
+                <div className="panel"><p className="muted text-sm">Expenses</p><div className="stat mt-2">{money(analyticsExpense)}</div></div>
+                <div className="panel"><p className="muted text-sm">Net cash flow</p><div className="stat mt-2">{money(analyticsNet)}</div></div>
+              </div>
+              <div className="panel">
+                <h3 className="font-bold mb-3">Income vs expenses</h3>
+                {[['Income', analyticsIncome], ['Expenses', analyticsExpense]].map(([label, value]) => (
+                  <div className="mb-4" key={String(label)}><div className="flex justify-between text-sm mb-1"><span>{label}</span><b>{money(Number(value))}</b></div><div className="h-3 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-blue-700 rounded-full" style={{ width: `${Math.max(0, Number(value)) / Math.max(1, analyticsIncome, analyticsExpense) * 100}%` }} /></div></div>
+                ))}
+              </div>
+              <div className="panel">
+                <h3 className="font-bold mb-3">Expense by category</h3>
+                {expenseByCategory.map(([name, value]) => <div className="mb-3" key={name}><div className="flex justify-between gap-3 text-sm mb-1"><span>{name}</span><b>{money(value)}</b></div><div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-blue-700 rounded-full" style={{ width: `${value / maxCategoryExpense * 100}%` }} /></div></div>)}
+                {!expenseByCategory.length && <p className="muted text-sm">No expense records in this period.</p>}
+              </div>
+              <div className="panel overflow-x-auto"><h3 className="font-bold mb-3">Transactions in selected period</h3><table className="table"><thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Amount</th></tr></thead><tbody>{analyticsTx.map(t => <tr key={t.id}><td>{t.occurred_on}</td><td>{t.kind}</td><td>{t.category}</td><td>{money(Number(t.amount))}</td></tr>)}</tbody></table>{!analyticsTx.length && <p className="muted text-sm">No transactions in this period.</p>}</div>
             </>
           )}
 
