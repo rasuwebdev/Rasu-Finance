@@ -52,15 +52,16 @@ const money = (n: number) =>
     maximumFractionDigits: 2
   }).format(n);
 
-const today = () =>
-  new Date().getFullYear() < 2027
-    ? '2027-01-01'
-    : new Date().toISOString().slice(0, 10);
+// Use the user's local calendar date (Sri Lanka), not UTC.
+const today = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 
-const monthNow = () =>
-  new Date().getFullYear() < 2027
-    ? '2027-01'
-    : today().slice(0, 7);
+const monthNow = () => today().slice(0, 7);
 
 const categories = [
   'Design work',
@@ -373,6 +374,7 @@ export default function Home() {
     setAmount('');
     setSource('');
     setNote('');
+    setDate(today()); // Reset to today's date after every saved transaction.
     setNewCategory('');
     setMessage('Transaction saved.');
 
