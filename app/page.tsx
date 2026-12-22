@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Download, Plus, Wallet, TrendingUp, TrendingDown, PiggyBank, Target, CreditCard, LayoutDashboard, LogOut } from 'lucide-react';
+import { Download, Plus, Wallet, TrendingUp, TrendingDown, PiggyBank, Target, CreditCard, LayoutDashboard, LogOut, Eye, EyeOff } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -97,6 +97,7 @@ export default function Home() {
   const [customCategories, setCustomCategories] = useState<{ id: string; name: string; kind: 'income' | 'expense' }[]>([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
+  const [showLifetimeTotals, setShowLifetimeTotals] = useState(false);
 
   const [kind, setKind] = useState<'income' | 'expense'>('income');
   const [amount, setAmount] = useState('');
@@ -239,6 +240,24 @@ export default function Home() {
 
   const savings = income * 0.20;
   const balance = income - savings - expense;
+
+  // ALL-TIME totals: allocate 20% of each month's recorded income to savings.
+  // Transfers between the user's own bank accounts should not be recorded as expenses.
+  const allTimeIncomeByMonth = tx
+    .filter(t => t.kind === 'income')
+    .reduce((acc, t) => {
+      const month = t.occurred_on.slice(0, 7);
+      acc[month] = (acc[month] || 0) + Number(t.amount);
+      return acc;
+    }, {} as Record<string, number>);
+  const allTimeIncome = Object.values(allTimeIncomeByMonth)
+    .reduce((sum, value) => sum + value, 0);
+  const allTimeExpense = tx
+    .filter(t => t.kind === 'expense')
+    .reduce((sum, t) => sum + Number(t.amount), 0);
+  const allTimeSavings = Object.values(allTimeIncomeByMonth)
+    .reduce((sum, monthlyIncome) => sum + monthlyIncome * 0.20, 0);
+  const allTimeAvailable = allTimeIncome - allTimeExpense - allTimeSavings;
 
   const analyticsRange = (() => {
     const end = new Date();
@@ -803,6 +822,45 @@ export default function Home() {
 
           {tab === 'Dashboard' && (
             <>
+              <div className="panel space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold">All-time money overview</h3>
+                    <p className="muted text-xs">Totals from all recorded transactions</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="border rounded-lg p-2"
+                    onClick={() => setShowLifetimeTotals(value => !value)}
+                    aria-label={showLifetimeTotals ? 'Hide all-time totals' : 'Show all-time totals'}
+                    title={showLifetimeTotals ? 'Hide totals' : 'Show totals'}
+                  >
+                    {showLifetimeTotals ? <EyeOff size={19} /> : <Eye size={19} />}
+                  </button>
+                </div>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="rounded-xl border p-4">
+                    <div className="flex items-center gap-2 muted text-sm">
+                      <Wallet size={17} /> All money available (excluding savings)
+                    </div>
+                    <div className="stat mt-3">
+                      {showLifetimeTotals ? money(allTimeAvailable) : '••••••••'}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border p-4">
+                    <div className="flex items-center gap-2 muted text-sm">
+                      <PiggyBank size={17} /> All-time savings (20% allocation)
+                    </div>
+                    <div className="stat mt-3">
+                      {showLifetimeTotals ? money(allTimeSavings) : '••••••••'}
+                    </div>
+                  </div>
+                </div>
+                <p className="muted text-xs">
+                  Savings are estimated as 20% of each month's recorded income. This is an allocation estimate, not a live HNB bank balance.
+                </p>
+              </div>
+
               <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3">
                 {[
                   ['Income this month', income, TrendingUp],
