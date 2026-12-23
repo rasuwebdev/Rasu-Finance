@@ -732,6 +732,8 @@ export default function Home() {
   // DASHBOARD
   const nav = [
     ['Dashboard', LayoutDashboard],
+    ['All Income', TrendingUp],
+    ['All Expenses', TrendingDown],
     ['Transactions', Wallet],
     ['Budgets', CreditCard],
     ['Goals', Target],
@@ -959,6 +961,46 @@ export default function Home() {
                 }} />
               </div>
             </>
+          )}
+
+          {tab === 'All Income' && (
+            <div className="space-y-4">
+              <div className="grid sm:grid-cols-3 gap-3">
+                <div className="panel"><p className="muted text-sm">Total income (all time)</p><div className="stat mt-2">{money(allTimeIncome)}</div></div>
+                <div className="panel"><p className="muted text-sm">Savings allocation (20%)</p><div className="stat mt-2">{money(allTimeSavings)}</div></div>
+                <div className="panel"><p className="muted text-sm">After savings (80%)</p><div className="stat mt-2">{money(allTimeIncome - allTimeSavings)}</div></div>
+              </div>
+              <div className="panel overflow-x-auto">
+                <h3 className="font-bold mb-3">Every income record and its 20% savings</h3>
+                <table className="table">
+                  <thead><tr><th>Date</th><th>Income source</th><th>Income</th><th>20% savings</th><th>After savings (80%)</th></tr></thead>
+                  <tbody>
+                    {tx.filter(t => t.kind === 'income').slice().sort((a, b) => b.occurred_on.localeCompare(a.occurred_on)).map(t => {
+                      const amount = Number(t.amount);
+                      const incomeDate = new Date(`${t.occurred_on}T00:00:00`).toLocaleDateString('en-LK', { day: '2-digit', month: 'short', year: 'numeric' });
+                      return <tr key={t.id}><td>{incomeDate}</td><td>{t.source || t.category || '—'}</td><td className="text-green-700">{money(amount)}</td><td>{money(amount * 0.20)}</td><td>{money(amount * 0.80)}</td></tr>;
+                    })}
+                  </tbody>
+                </table>
+                {!tx.some(t => t.kind === 'income') && <p className="muted text-sm">No income records yet.</p>}
+              </div>
+            </div>
+          )}
+
+          {tab === 'All Expenses' && (
+            <div className="space-y-4">
+              <div className="panel"><p className="muted text-sm">Total expenses (all time)</p><div className="stat mt-2">{money(allTimeExpense)}</div></div>
+              <div className="panel overflow-x-auto">
+                <h3 className="font-bold mb-3">All expense records</h3>
+                <table className="table">
+                  <thead><tr><th>Date</th><th>Category</th><th>Merchant / note</th><th>Amount</th></tr></thead>
+                  <tbody>
+                    {tx.filter(t => t.kind === 'expense').map(t => <tr key={t.id}><td>{t.occurred_on}</td><td>{t.category}</td><td>{t.source || t.note || '—'}</td><td className="text-red-600">{money(Number(t.amount))}</td></tr>)}
+                  </tbody>
+                </table>
+                {!tx.some(t => t.kind === 'expense') && <p className="muted text-sm">No expense records yet.</p>}
+              </div>
+            </div>
           )}
 
           {tab === 'Transactions' && (
